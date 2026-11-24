@@ -454,7 +454,7 @@ public sealed class AchievementsMod : IMod
 }
 
 // the "Achievements" window you open from the menu bar - just the full list
-public sealed class AchievementsPanel : IEmbeddedPanel
+public sealed class AchievementsPanel : IPanel
 {
     public string Name     => "Achievements";
     public string TitleKey => "Achievements";
@@ -494,11 +494,6 @@ public sealed class AchievementsPanel : IEmbeddedPanel
         IsOpen = open;
         ImGui.End();
     }
-	
-	public void DrawContent()
-	{
-		// Dummy function. Compiler will complain if absent.
-	}
 
     static void DrawRow(AchievementsMod mod, Achievement a)
     {
@@ -527,7 +522,7 @@ public sealed class AchievementsPanel : IEmbeddedPanel
 
 // the unlock ribbon it's an always-on overlay dressed up to look like a sotn menu box,
 // never actually shows as a real window (we only draw on the foreground list)
-public sealed class BannerPanel : IEmbeddedPanel
+public sealed class BannerPanel : IPanel
 {
     public string Name     => "Achievement Banner";
     public string TitleKey => "Achievement Banner";
@@ -618,11 +613,6 @@ public sealed class BannerPanel : IEmbeddedPanel
         DrawSpaced(font, LabelSize, new Vector2(tx, ty), C(228, 198, 110, A), Label, LabelSpace);
         DrawSpaced(font, TitleSize, new Vector2(tx, ty + LabelSize + 8f), C(246, 244, 236, A), title, TitleSpace);
     }
-	
-	public void DrawContent()
-	{
-		// Dummy function. Compiler will complain if absent.
-	}
 
     static void CornerTicks(ImDrawListPtr dl, Vector2 p0, Vector2 p1, uint col)
     {
