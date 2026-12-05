@@ -59,6 +59,8 @@ public sealed class AchievementsMod : IMod
 
     public const double BannerSeconds = 4.5;
 
+    public static readonly bool UseToasts = false; //if you want to use the toast notification system enable this!
+
     // RA addresses are raw psx ram offsets, recomp keeps ram at 0x80000000 so just add that on
     const uint RamBase = 0x80000000;
     static byte RaRead(uint a) => Runtime.Mem!.ReadU8(RamBase + a);
@@ -84,12 +86,16 @@ public sealed class AchievementsMod : IMod
         // e.g. { "richters_bane", () => Player.Level >= 99 },
     };
 
+    const string MenuKey = "mods.sotnachievements.menu";
+
     public static AchievementsMod? Instance;
-    static bool _uiRegistered;
+
+    BannerPanel? _banner;
+    AchievementsPanel? _panel;
 
     public readonly List<Achievement> Achievements = new();
 
-    string? _assetsDir;
+    ModAssets? _assets;
     readonly Queue<Achievement> _pending = new();
 
     Achievement? _current;
@@ -102,8 +108,7 @@ public sealed class AchievementsMod : IMod
     {
         Instance = this;
 
-        string? root = ModLoader.LoadedMods.FirstOrDefault(m => m.Id == ModId)?.SourcePath;
-        _assetsDir   = string.IsNullOrEmpty(root) ? null : Path.Combine(root, "assets");
+        _assets = ModAssets.Open(ModLoader.LoadedMods.FirstOrDefault(m => m.Id == ModId)?.SourcePath);
 
         LoadDefinitions();
 
@@ -116,21 +121,25 @@ public sealed class AchievementsMod : IMod
         Event.AddListener<VSyncEvent>(OnVSync);
         Event.AddListener<TilemapRenderedEvent>(OnTilemapRendered);
 
-        if (!_uiRegistered)
-        {
-            _uiRegistered = true;
+        if (_assets?.ReadText("assets/localization.json") is { } strings)
+            Localization.Merge(strings);
 
-			// BannerPanel() registers a tab bar, investigate why
-			PanelManager.Register(new BannerPanel());
-            PanelManager.Register(new AchievementsPanel());
-            MenuRegistry.Menu("Achievements").After("menu.mods").Panel<AchievementsPanel>("View Achievements");
-        }
+        _banner = new BannerPanel();
+        _panel = new AchievementsPanel();
+        PanelManager.Register(_banner);
+        PanelManager.Register(_panel);
+        MenuRegistry.BarPanel<AchievementsPanel>(MenuKey).After("menu.mods");
     }
 
     public void OnUnload()
     {
-		MenuRegistry.Remove("Achievements"); // Remove entry from the menu bar
-		
+		MenuRegistry.Remove(MenuKey); // Remove entry from the menu bar
+
+        if (_banner != null) PanelManager.Unregister(_banner);
+        if (_panel != null) PanelManager.Unregister(_panel);
+        _banner = null;
+        _panel = null;
+
         Event.RemoveListener<VSyncEvent>(OnVSync);
         Event.RemoveListener<TilemapRenderedEvent>(OnTilemapRendered);
 
@@ -143,19 +152,25 @@ public sealed class AchievementsMod : IMod
     void LoadDefinitions()
     {
         Achievements.Clear();
-        if (_assetsDir == null) return;
-
-        string path = Path.Combine(_assetsDir, "achievements.json");
-
-        if (!File.Exists(path))
+        if (_assets == null)
         {
-            Console.Error.WriteLine($"[Achievements] {path} not found");
+            Console.Error.WriteLine("[Achievements] can't find the mod's own files");
             return;
         }
 
+        const string path = "assets/achievements.json";
+
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions
+            string? json = _assets.ReadText(path);
+
+            if (json == null)
+            {
+                Console.Error.WriteLine($"[Achievements] {_assets.Describe(path)} not found");
+                return;
+            }
+
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
             {
                 CommentHandling     = JsonCommentHandling.Skip,
                 AllowTrailingCommas = true,
@@ -293,11 +308,11 @@ public sealed class AchievementsMod : IMod
         var mod = Instance ?? this;
         int unlocked = mod.Achievements.Count(a => a.Unlocked);
 
-        ImGui.Text($"{unlocked} / {mod.Achievements.Count} unlocked");
-        ImGui.TextDisabled("Open the \"Achievements\" menu to view the full list.");
-        ImGui.Separator();
+        Ui.Text($"{unlocked} / {mod.Achievements.Count} unlocked");
+        Ui.Note("Open the \"Achievements\" menu to view the full list.");
+        Ui.Separator();
 
-        if (ImGui.Button("Reset all achievements"))
+        if (Ui.Button("Reset all achievements", "They unlock again the next time their condition is met"))
         {
             foreach (var a in mod.Achievements)
             {
@@ -305,9 +320,6 @@ public sealed class AchievementsMod : IMod
                 AchievementOptions[Prefix + a.Id].Value = false;
             }
         }
-
-        ImGui.SameLine();
-        ImGui.TextDisabled("(they re-unlock next time their condition is met)");
     }
 
     void OnVSync(VSyncEvent e)
@@ -350,7 +362,10 @@ public sealed class AchievementsMod : IMod
 
         AchievementOptions[Prefix + a.Id].Value = true;
 
-        _pending.Enqueue(a);
+        if (UseToasts)
+            ToastNotifications.ShowText("Achievement unlocked", a.Title, () => TexFor(a, true)); //later add this to localization too
+        else
+            _pending.Enqueue(a);
         Console.WriteLine($"[Achievements] unlocked: {a.Title}");
     }
 
@@ -394,7 +409,7 @@ public sealed class AchievementsMod : IMod
 
         if (a.WorldImage >= 0)
             return a.WorldImage;
-        if (a.WorldTried || _assetsDir == null)
+        if (a.WorldTried || _assets == null)
             return -1;
 
         a.WorldTried = true;
@@ -403,7 +418,7 @@ public sealed class AchievementsMod : IMod
         {
             // we ship pre-decoded rgba blobs on purpose so the mod doesn't need an image lib just to
             // draw one badge in-world. todo: decode the png here and drop the .rgba files if it's ever worth it
-            byte[] rgba = File.ReadAllBytes(Path.Combine(_assetsDir, a.Badge + ".rgba"));
+            byte[] rgba = _assets.ReadBytes("assets/" + a.Badge + ".rgba") ?? throw new FileNotFoundException(a.Badge + ".rgba");
             int side    = (int) Math.Round(Math.Sqrt(rgba.Length / 4.0)); // badges are square, so get the size back from the length
 
             if (side * side * 4 != rgba.Length) side = DefaultBadgeSize;
@@ -423,7 +438,7 @@ public sealed class AchievementsMod : IMod
     // grab the imgui texture for a badge (color one or the locked one). render thread only!
     public uint TexFor(Achievement a, bool unlocked)
     {
-        if (_assetsDir == null) return 0;
+        if (_assets == null) return 0;
 
         // already uploaded it? hand it back
         if (unlocked && a.TexColor != 0) return a.TexColor;
@@ -434,7 +449,7 @@ public sealed class AchievementsMod : IMod
 
         try
         {
-            tex = HostWindow.UploadPng(File.ReadAllBytes(Path.Combine(_assetsDir, file)));
+            tex = HostWindow.UploadPng(_assets.ReadBytes("assets/" + file) ?? throw new FileNotFoundException(file));
         }
         catch (Exception ex)
         {
@@ -454,78 +469,91 @@ public sealed class AchievementsMod : IMod
 }
 
 // the "Achievements" window you open from the menu bar - just the full list
-public sealed class AchievementsPanel : IPanel
+public sealed class AchievementsPanel : IEmbeddedPanel
 {
     public string Name     => "Achievements";
-    public string TitleKey => "Achievements";
+    public string TitleKey => "mods.sotnachievements.menu";
 
     public bool IsOpen { get; set; }
 
+    static readonly Vector4 Gold = new(1f, 0.84f, 0.35f, 1f);
+    static readonly Vector4 Gray = new(0.5f, 0.5f, 0.5f, 1f);
+
+    readonly Dictionary<Achievement, Card> _cards = new();
+
     public void Draw()
     {
-        var mod = AchievementsMod.Instance;
-
         ImGui.SetNextWindowSize(new Vector2(900, 450), ImGuiCond.FirstUseEver);
         bool open = IsOpen;
 
-        if (!ImGui.Begin("Achievements", ref open))
+        if (!ImGui.Begin(this.Title(), ref open))
         {
             IsOpen = open;
             ImGui.End();
             return;
         }
 
-        if (mod == null)
-        {
-            ImGui.TextDisabled("Not loaded.");
-            IsOpen = open;
-            ImGui.End();
-            return;
-        }
-
-        int unlocked = mod.Achievements.Count(a => a.Unlocked);
-        ImGui.Text($"{unlocked} / {mod.Achievements.Count} unlocked");
-        ImGui.Separator();
-
-        ImGui.BeginChild("##list");
-        foreach (var a in mod.Achievements) DrawRow(mod, a);
-        ImGui.EndChild();
+        DrawContent();
 
         IsOpen = open;
         ImGui.End();
     }
 
-    static void DrawRow(AchievementsMod mod, Achievement a)
+    public void DrawContent()
     {
-        var  size = new Vector2(48, 48);
-        uint tex  = mod.TexFor(a, a.Unlocked);
+        var mod = AchievementsMod.Instance;
 
-        if (tex != 0)
-			// I need borders! I need borders! ImGui.Image() won't do!
-            ImGui.ImageWithBg(RecompOne.UI.ImGuiUtils.Tex((nint)tex), size, Vector2.Zero, Vector2.One, new Vector4(1, 1, 1, a.Unlocked ? 1f : 0.6f));
-        else
-            ImGui.Dummy(size);
+        if (mod == null || mod.Achievements.Count == 0)
+        {
+            CardUi.Empty("No achievements loaded", "Check the log for what went wrong");
+            return;
+        }
 
-        ImGui.SameLine();
+        int unlocked = mod.Achievements.Count(a => a.Unlocked);
+        CardUi.Header($"{unlocked} / {mod.Achievements.Count} unlocked");
 
-        ImGui.BeginGroup();
-        ImGui.TextColored(a.Unlocked ? new Vector4(1f, 0.84f, 0.35f, 1f)
-                                     : new Vector4(0.6f, 0.6f, 0.6f, 1f), a.Title);
-        ImGui.TextDisabled(!a.Unlocked ? a.Desc : (a.Done == "") ? a.Desc : a.Done);
-        ImGui.TextColored(a.Unlocked ? new Vector4(0.4f, 0.85f, 0.4f, 1f)
-                                     : new Vector4(0.5f, 0.5f, 0.5f, 1f), a.Unlocked ? "Unlocked" : "Locked");
+        foreach (var a in mod.Achievements)
+            CardUi.Draw("##ach" + a.Id, CardFor(mod, a));
+    }
 
-        ImGui.EndGroup();
-        ImGui.Separator();
+    Card CardFor(AchievementsMod mod, Achievement a)
+    {
+        if (!_cards.TryGetValue(a, out var card))
+        {
+            card = new Card { CanToggle = false, Icon = size => DrawBadge(mod, a, size) };
+            _cards[a] = card;
+        }
+
+        card.Title = a.Title;
+        card.Description = a.Unlocked && a.Done != "" ? a.Done : a.Desc;
+        card.Enabled = a.Unlocked;
+        card.Status = a.Unlocked ? Gold : Gray;
+        card.StatusTip = a.Unlocked ? "unlockde" : "Locked";
+        return card;
+    }
+
+    static void DrawBadge(AchievementsMod mod, Achievement a, float size)
+    {
+        var dim = new Vector2(size, size);
+        uint tex = mod.TexFor(a, a.Unlocked);
+
+        if (tex == 0)
+        {
+            ImGui.Dummy(dim);
+            return;
+        }
+
+        var p0 = ImGui.GetCursorScreenPos();
+        ImGui.Image(RecompOne.UI.ImGuiUtils.Tex((nint)tex), dim);
+        ImGui.GetWindowDrawList().AddRect(p0, p0 + dim, ImGui.GetColorU32(a.Unlocked ? Gold : Gray), 0f, ImDrawFlags.None, 1.5f);
     }
 }
 
 // the unlock ribbon it's an always-on overlay dressed up to look like a sotn menu box,
 // never actually shows as a real window (we only draw on the foreground list)
-public sealed class BannerPanel : IPanel
+public sealed class BannerPanel : IFloatingPanel //do not use ipanel
 {
-    public string Name     => "Achievement Banner";
-    public string TitleKey => "Achievement Banner";
+    public string Name => "Achievement Banner";
 
     public bool IsOpen { get => true; set { } } // always ticked so DrawPanels calls Draw() every frame
 
