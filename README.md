@@ -4,6 +4,8 @@ An achievements mod for [SymphonyRecomp](https://github.com/BlackLabelHQ/Symphon
 
 Achievements puts the whole RetroAchievements SotN set (106 achievements) right in the game, with pop-ups when you earn one and a menu to look through them. It's all offline, there's no RetroAchievements login or connection involved; the logic just ships with the mod and watches the game's memory.
 
+If you have any suggestions or bug reports, please file an issue in the Github repo.
+
 ## Background
 
 The original modification by mxd no longer works with SymphonyRecomp version 1.0.0p and later, as this release saw an overhaul in its API handling. Seeing that the original author is unavailable, I sought to create a new version myself with support for 1.0.0p and some bugfixes. Note that this fork WILL NOT work with 0.5.1 and earlier. For that release please use mxd's version instead.
@@ -34,7 +36,7 @@ Version 1.20 of SymphonyRecomp is currently required. For versions 1.0.0 through
 
 ## Tweaking / adding achievements
 
-See [EDITING.MD](EDITING.md) for a comprehensive documentation.
+See [EDITING](https://github.com/kia100/sotnachievements_k100/blob/main/EDITING.md) for a comprehensive documentation.
 
 ## Credits
 
@@ -42,4 +44,4 @@ See [EDITING.MD](EDITING.md) for a comprehensive documentation.
 - SymphonyRecomp is by BlackLabelHQ.
 - Original mod by mxd. Fork by kia100.
 
-The badges and achievement text belong to RetroAchievements and the set's authors. They are included so the mod matches that set. See [LICENSE](LICENSE) for further details.
+The badges and achievement text belong to RetroAchievements and the set's authors. They are included so the mod matches that set. See [LICENSE](https://github.com/kia100/sotnachievements_k100/blob/main/LICENSE) for further details.
