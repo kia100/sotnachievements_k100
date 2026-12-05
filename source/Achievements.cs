@@ -528,7 +528,7 @@ public sealed class AchievementsPanel : IEmbeddedPanel
         card.Description = a.Unlocked && a.Done != "" ? a.Done : a.Desc;
         card.Enabled = a.Unlocked;
         card.Status = a.Unlocked ? Gold : Gray;
-        card.StatusTip = a.Unlocked ? "unlockde" : "Locked";
+        card.StatusTip = a.Unlocked ? "unlocked" : "Locked";
         return card;
     }
 
