@@ -1,5 +1,10 @@
 NOTE: This changelog also lists pre-thunderstore releases.
 
+## 1.2.0
+
+* API update and other fixes
+* Added toggle for switching between the Symphony-style banner or the recomp's own notification system
+
 ## 1.1.2
 
 * Conditions now fully work as intended
