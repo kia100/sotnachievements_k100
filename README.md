@@ -24,9 +24,7 @@ Version 1.20 of SymphonyRecomp is currently required. For versions 1.0.0 through
 
 ## Install
 
-1. Grab and unzip the latest release. Alternatively you can download a ZIP file of this repo.
-2. Drop the folder in your SymphonyRecomp `mods` folder so you get `mods/sotnachievements/`.
-3. Start the game, enable the add-on from Mods, and then open the Achievements menu.
+For Thunderstore users, you may use the platform's own install function. If you prefer to download from the GitHub repository, grab a release or get a zip file of the repo itself.
 
 ## Notes
 
