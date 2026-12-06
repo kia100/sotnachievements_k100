@@ -63,7 +63,7 @@ public sealed class AchievementsMod : IMod
     public bool UseToasts = false; //Controls optional toast notification system
 
     // RA addresses are raw psx ram offsets, recomp keeps ram at 0x80000000 so just add that on
-    const uint  RamBase = 0x80000000;
+    const  uint RamBase = 0x80000000;
     static byte RaRead(uint a) => Runtime.Mem!.ReadU8(RamBase + a);
 
     // little placement knobs, nudge these if it looks off in game
@@ -108,11 +108,11 @@ public sealed class AchievementsMod : IMod
     public void OnLoad()
     {
         Instance = this;
-
-        _assets = ModAssets.Open(ModLoader.LoadedMods.FirstOrDefault(m => m.Id == ModId)?.SourcePath);
+        _assets  = ModAssets.Open(ModLoader.LoadedMods.FirstOrDefault(m => m.Id == ModId)?.SourcePath);
 
         LoadDefinitions();
 
+		// Load achievement unlock data
         foreach (var a in Achievements)
 		{
 			AchievementOptions.Add(Prefix + a.Id, Options.Bool(Prefix + a.Id));
@@ -531,7 +531,7 @@ public sealed class AchievementsPanel : IEmbeddedPanel
     {
         if (!_cards.TryGetValue(a, out var card))
         {
-            card = new Card { CanToggle = false, Icon = size => DrawBadge(mod, a, size) };
+            card      = new Card { CanToggle = false, Icon = size => DrawBadge(mod, a, size) };
             _cards[a] = card;
         }
 
@@ -546,7 +546,7 @@ public sealed class AchievementsPanel : IEmbeddedPanel
 
     static void DrawBadge(AchievementsMod mod, Achievement a, float size)
     {
-        var dim = new Vector2(size, size);
+        var dim  = new Vector2(size, size);
         uint tex = mod.TexFor(a, a.Unlocked);
 
         if (tex == 0)
@@ -570,7 +570,7 @@ public sealed class BannerPanel : IFloatingPanel //do not use ipanel
 
     public bool IsOpen { get => true; set { } } // always ticked so DrawPanels calls Draw() every frame
 
-    const string Label    = "ACHIEVEMENT UNLOCKED";
+    const string Label     = "ACHIEVEMENT UNLOCKED";
     const float  LabelSize = 13f, TitleSize = 22f, LabelSpace = 2.5f, TitleSpace = 1.5f;
 
     static uint C(byte r, byte g, byte b, byte a) => AchievementsMod.Col(r, g, b, a);
