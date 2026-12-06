@@ -55,14 +55,15 @@ public sealed class AchievementsMod : IMod
 	Dictionary<string, Option<bool>> AchievementOptions = new Dictionary<string, Option<bool>>();
 	
     public const string ModId  = "sotnachievements";
-    const string        Prefix = "mods.sotnachievements.unlocked.";
+	const string        String = "mods.sotnachievements.";
+    const string        Prefix = String + "unlocked.";
 
     public const double BannerSeconds = 4.5;
 
     public bool UseToasts = false; //Controls optional toast notification system
 
     // RA addresses are raw psx ram offsets, recomp keeps ram at 0x80000000 so just add that on
-    const uint RamBase = 0x80000000;
+    const uint  RamBase = 0x80000000;
     static byte RaRead(uint a) => Runtime.Mem!.ReadU8(RamBase + a);
 
     // little placement knobs, nudge these if it looks off in game
@@ -90,7 +91,7 @@ public sealed class AchievementsMod : IMod
 
     public static AchievementsMod? Instance;
 
-    BannerPanel? _banner;
+    BannerPanel?       _banner;
     AchievementsPanel? _panel;
 
     public readonly List<Achievement> Achievements = new();
@@ -117,6 +118,8 @@ public sealed class AchievementsMod : IMod
 			AchievementOptions.Add(Prefix + a.Id, Options.Bool(Prefix + a.Id));
 			a.Unlocked = AchievementOptions[Prefix + a.Id].Value;
 		}
+		
+		UseToasts = Options.Bool(String + "usetoasts");
 
         Event.AddListener<VSyncEvent>(OnVSync);
         Event.AddListener<TilemapRenderedEvent>(OnTilemapRendered);
@@ -312,7 +315,8 @@ public sealed class AchievementsMod : IMod
         Ui.Note("Open the \"Achievements\" menu to view the full list.");
         Ui.Separator();
 		
-		ImGui.Checkbox("Use native notification format", ref UseToasts);
+		if(ImGui.Checkbox("Use native notification format", ref UseToasts))
+			Settings.Set(String + "usetoasts", UseToasts); // Save to setting.json with using Option<>
 		
 		if (ImGui.IsItemHovered())
 			ImGui.SetTooltip("Switch to the recomp's own toast notification system for when achievements are unlocked.");
@@ -512,7 +516,7 @@ public sealed class AchievementsPanel : IEmbeddedPanel
 
         if (mod == null || mod.Achievements.Count == 0)
         {
-            CardUi.Empty("No achievements loaded", "Check the log for what went wrong");
+            CardUi.Empty("No achievements loaded", "Check the log for what went wrong.");
             return;
         }
 
