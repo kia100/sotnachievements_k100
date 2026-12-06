@@ -14,25 +14,25 @@ using System.Text;
 
 namespace SotnAchievements;
 
-//litle helper class to open assets if the mod is ziped
+//little helper class to open assets if the mod is zipped
 public sealed class ModAssets
 {
     readonly string _root;
-    readonly bool _zip;
+    readonly bool   _zip;
     readonly object _lock = new();
-    string? _prefix;
+    string?         _prefix;
 
     ModAssets(string root, bool zip)
     {
         _root = root;
-        _zip = zip;
+        _zip  = zip;
     }
 
     public static ModAssets? Open(string? root)
     {
         if (string.IsNullOrEmpty(root)) return null;
-        if (Directory.Exists(root)) return new ModAssets(root, false);
-        if (File.Exists(root)) return new ModAssets(root, true);
+        if (Directory.Exists(root))     return new ModAssets(root, false);
+        if (File.Exists(root))          return new ModAssets(root, true);
         return null;
     }
 
@@ -56,6 +56,7 @@ public sealed class ModAssets
 
             using var src = entry.Open();
             using var dst = new MemoryStream((int)entry.Length);
+
             src.CopyTo(dst);
             return dst.ToArray();
         }
@@ -70,7 +71,7 @@ public sealed class ModAssets
     static string FindPrefix(ZipArchive zip)
     {
         var json = zip.Entries
-            .Where(e => e.Name.Equals("mod.json", StringComparison.OrdinalIgnoreCase))
+            .Where(e   => e.Name.Equals("mod.json", StringComparison.OrdinalIgnoreCase))
             .OrderBy(e => e.FullName.Length)
             .FirstOrDefault();
 

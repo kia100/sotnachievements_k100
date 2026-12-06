@@ -59,7 +59,7 @@ public sealed class AchievementsMod : IMod
 
     public const double BannerSeconds = 4.5;
 
-    public static readonly bool UseToasts = false; //if you want to use the toast notification system enable this!
+    public bool UseToasts = false; //Controls optional toast notification system
 
     // RA addresses are raw psx ram offsets, recomp keeps ram at 0x80000000 so just add that on
     const uint RamBase = 0x80000000;
@@ -77,8 +77,8 @@ public sealed class AchievementsMod : IMod
     const uint BackbufferY      = 0x8006C3A0;
     const uint TilemapAddr      = 0x80073084;
     const uint OtOfs            = 0x474;
-    const int OtSize            = 0x200;
-    const int DefaultBadgeSize  = 64;
+    const int  OtSize           = 0x200;
+    const int  DefaultBadgeSize = 64;
 	
 	// for the odd cheevo the little json dsl can't do, drop a C# check in here keyed by id
     static readonly Dictionary<string, Func<bool>> Overrides = new()
@@ -86,7 +86,7 @@ public sealed class AchievementsMod : IMod
         // e.g. { "richters_bane", () => Player.Level >= 99 },
     };
 
-    const string MenuKey = "mods.sotnachievements.menu";
+    const string MenuKey = "Achievements";
 
     public static AchievementsMod? Instance;
 
@@ -121,13 +121,12 @@ public sealed class AchievementsMod : IMod
         Event.AddListener<VSyncEvent>(OnVSync);
         Event.AddListener<TilemapRenderedEvent>(OnTilemapRendered);
 
-        if (_assets?.ReadText("assets/localization.json") is { } strings)
-            Localization.Merge(strings);
-
         _banner = new BannerPanel();
-        _panel = new AchievementsPanel();
+        _panel  = new AchievementsPanel();
+
         PanelManager.Register(_banner);
         PanelManager.Register(_panel);
+
         MenuRegistry.BarPanel<AchievementsPanel>(MenuKey).After("menu.mods");
     }
 
@@ -136,9 +135,10 @@ public sealed class AchievementsMod : IMod
 		MenuRegistry.Remove(MenuKey); // Remove entry from the menu bar
 
         if (_banner != null) PanelManager.Unregister(_banner);
-        if (_panel != null) PanelManager.Unregister(_panel);
+        if (_panel != null)  PanelManager.Unregister(_panel);
+
         _banner = null;
-        _panel = null;
+        _panel  = null;
 
         Event.RemoveListener<VSyncEvent>(OnVSync);
         Event.RemoveListener<TilemapRenderedEvent>(OnTilemapRendered);
@@ -311,6 +311,13 @@ public sealed class AchievementsMod : IMod
         Ui.Text($"{unlocked} / {mod.Achievements.Count} unlocked");
         Ui.Note("Open the \"Achievements\" menu to view the full list.");
         Ui.Separator();
+		
+		ImGui.Checkbox("Use native notification format", ref UseToasts);
+		
+		if (ImGui.IsItemHovered())
+			ImGui.SetTooltip("Switch to the recomp's own toast notification system for when achievements are unlocked.");
+		
+		Ui.Separator();
 
         if (Ui.Button("Reset all achievements", "They unlock again the next time their condition is met"))
         {
@@ -363,7 +370,7 @@ public sealed class AchievementsMod : IMod
         AchievementOptions[Prefix + a.Id].Value = true;
 
         if (UseToasts)
-            ToastNotifications.ShowText("Achievement unlocked", a.Title, () => TexFor(a, true)); //later add this to localization too
+            ToastNotifications.ShowText("Achievement unlocked", a.Title, () => TexFor(a, true));
         else
             _pending.Enqueue(a);
         Console.WriteLine($"[Achievements] unlocked: {a.Title}");
@@ -472,7 +479,7 @@ public sealed class AchievementsMod : IMod
 public sealed class AchievementsPanel : IEmbeddedPanel
 {
     public string Name     => "Achievements";
-    public string TitleKey => "mods.sotnachievements.menu";
+    public string TitleKey => "Achievements";
 
     public bool IsOpen { get; set; }
 
@@ -524,11 +531,12 @@ public sealed class AchievementsPanel : IEmbeddedPanel
             _cards[a] = card;
         }
 
-        card.Title = a.Title;
+        card.Title       = a.Title;
         card.Description = a.Unlocked && a.Done != "" ? a.Done : a.Desc;
-        card.Enabled = a.Unlocked;
-        card.Status = a.Unlocked ? Gold : Gray;
-        card.StatusTip = a.Unlocked ? "unlocked" : "Locked";
+        card.Enabled     = a.Unlocked;
+        card.Status      = a.Unlocked ? Gold : Gray;
+        card.StatusTip   = a.Unlocked ? "unlocked" : "Locked";
+
         return card;
     }
 
@@ -544,6 +552,7 @@ public sealed class AchievementsPanel : IEmbeddedPanel
         }
 
         var p0 = ImGui.GetCursorScreenPos();
+
         ImGui.Image(RecompOne.UI.ImGuiUtils.Tex((nint)tex), dim);
         ImGui.GetWindowDrawList().AddRect(p0, p0 + dim, ImGui.GetColorU32(a.Unlocked ? Gold : Gray), 0f, ImDrawFlags.None, 1.5f);
     }
