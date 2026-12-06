@@ -1,3 +1,5 @@
+NOTE: The repository may be inactive for a long while, but not abandoned. In the mean time, do not hesitate to report bugs or create pull requests.
+
 # Achievements
 
 An achievements mod for [SymphonyRecomp](https://github.com/BlackLabelHQ/SymphonyRecomp), the Castlevania: Symphony of the Night PSX recompilation, and a fork of [mxd's original mod](https://github.com/mixvd/sotnachievements).
