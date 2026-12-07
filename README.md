@@ -19,7 +19,7 @@ Version 1.20 of SymphonyRecomp is currently required. For versions 1.0.0 through
 ## What it does
 
 - All 106 achievements, with the titles, descriptions and badges from the RA set.
-- When you unlock one, a little Symphony-style banner slides in and the badge pops up in the screen.
+- A banner slides in for every achievement completed. You can choose between a Symphony-style banner or a design that fits better with the UI.
 - An "Achievements" entry on the top menu bar opens a window with the full list, locked and unlocked, plus a count.
 - If you load an old save it will unlock everything you have done already, at least information that can be read back from the save (bosses, level, relics, key items, warps and so on).
 - The rest (damageless runs, kill streaks, that kind of thing) cannot be told from a save, so those just pop up the moment you actually do them. That part runs the real RA condition logic.
